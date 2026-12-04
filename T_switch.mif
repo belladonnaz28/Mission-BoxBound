@@ -1,0 +1,108 @@
+-- Copyright (C) 2024  Intel Corporation. All rights reserved.
+-- Your use of Intel Corporation's design tools, logic functions 
+-- and other software and tools, and any partner logic 
+-- functions, and any output files from any of the foregoing 
+-- (including device programming or simulation files), and any 
+-- associated documentation or information are expressly subject 
+-- to the terms and conditions of the Intel Program License 
+-- Subscription Agreement, the Intel Quartus Prime License Agreement,
+-- the Intel FPGA IP License Agreement, or other applicable license
+-- agreement, including, without limitation, that your use is for
+-- the sole purpose of programming logic devices manufactured by
+-- Intel and sold by Intel or its authorized distributors.  Please
+-- refer to the applicable agreement for further details, at
+-- https://fpgasoftware.intel.com/eula.
+
+-- Quartus Prime generated Memory Initialization File (.mif)
+
+WIDTH=24;
+DEPTH=256;
+
+ADDRESS_RADIX=UNS;
+DATA_RADIX=HEX;
+
+CONTENT BEGIN
+	[0..16]  :   D49DB8;
+	[17..30]  :   F7C8DF;
+	[31..32]  :   D49DB8;
+	[33..36]  :   F7C8DF;
+	[37..42]  :   D49DB8;
+	[43..46]  :   F7C8DF;
+	[47..48]  :   D49DB8;
+	[49..51]  :   F7C8DF;
+	52   :   D49DB8;
+	[53..58]  :   F7C8DF;
+	59   :   D49DB8;
+	[60..62]  :   F7C8DF;
+	[63..64]  :   D49DB8;
+	[65..66]  :   F7C8DF;
+	67   :   D49DB8;
+	[68..75]  :   F7C8DF;
+	76   :   D49DB8;
+	[77..78]  :   F7C8DF;
+	[79..80]  :   D49DB8;
+	81   :   F7C8DF;
+	82   :   D49DB8;
+	[83..92]  :   F7C8DF;
+	93   :   D49DB8;
+	94   :   F7C8DF;
+	[95..96]  :   D49DB8;
+	97   :   F7C8DF;
+	98   :   D49DB8;
+	[99..101]  :   F7C8DF;
+	102  :   D49DB8;
+	[103..104]  :   F7C8DF;
+	105  :   D49DB8;
+	[106..108]  :   F7C8DF;
+	109  :   D49DB8;
+	110  :   F7C8DF;
+	[111..112]  :   D49DB8;
+	113  :   F7C8DF;
+	114  :   D49DB8;
+	[115..124]  :   F7C8DF;
+	125  :   D49DB8;
+	126  :   F7C8DF;
+	[127..128]  :   D49DB8;
+	129  :   F7C8DF;
+	130  :   D49DB8;
+	[131..140]  :   F7C8DF;
+	141  :   D49DB8;
+	142  :   F7C8DF;
+	[143..144]  :   D49DB8;
+	145  :   F7C8DF;
+	146  :   D49DB8;
+	[147..149]  :   F7C8DF;
+	[150..153]  :   D49DB8;
+	[154..156]  :   F7C8DF;
+	157  :   D49DB8;
+	158  :   F7C8DF;
+	[159..160]  :   D49DB8;
+	161  :   F7C8DF;
+	162  :   D49DB8;
+	[163..164]  :   F7C8DF;
+	165  :   D49DB8;
+	[166..169]  :   F7C8DF;
+	170  :   D49DB8;
+	[171..172]  :   F7C8DF;
+	173  :   D49DB8;
+	174  :   F7C8DF;
+	[175..176]  :   D49DB8;
+	[177..178]  :   F7C8DF;
+	179  :   D49DB8;
+	[180..187]  :   F7C8DF;
+	188  :   D49DB8;
+	[189..190]  :   F7C8DF;
+	[191..192]  :   D49DB8;
+	[193..195]  :   F7C8DF;
+	196  :   D49DB8;
+	[197..202]  :   F7C8DF;
+	203  :   D49DB8;
+	[204..206]  :   F7C8DF;
+	[207..208]  :   D49DB8;
+	[209..212]  :   F7C8DF;
+	[213..218]  :   D49DB8;
+	[219..222]  :   F7C8DF;
+	[223..224]  :   D49DB8;
+	[225..238]  :   F7C8DF;
+	[239..255]  :   D49DB8;
+END;

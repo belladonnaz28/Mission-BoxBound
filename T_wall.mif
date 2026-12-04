@@ -1,0 +1,54 @@
+-- Copyright (C) 2023  Intel Corporation. All rights reserved.
+-- Your use of Intel Corporation's design tools, logic functions 
+-- and other software and tools, and any partner logic 
+-- functions, and any output files from any of the foregoing 
+-- (including device programming or simulation files), and any 
+-- associated documentation or information are expressly subject 
+-- to the terms and conditions of the Intel Program License 
+-- Subscription Agreement, the Intel Quartus Prime License Agreement,
+-- the Intel FPGA IP License Agreement, or other applicable license
+-- agreement, including, without limitation, that your use is for
+-- the sole purpose of programming logic devices manufactured by
+-- Intel and sold by Intel or its authorized distributors.  Please
+-- refer to the applicable agreement for further details, at
+-- https://fpgasoftware.intel.com/eula.
+
+-- Quartus Prime generated Memory Initialization File (.mif)
+
+WIDTH=24;
+DEPTH=256;
+
+ADDRESS_RADIX=UNS;
+DATA_RADIX=HEX;
+
+CONTENT BEGIN
+	[0..16]  :   420321;
+	[17..30]  :   6B0435;
+	[31..32]  :   420321;
+	[33..46]  :   6B0435;
+	[47..48]  :   420321;
+	[49..62]  :   6B0435;
+	[63..64]  :   420321;
+	[65..78]  :   6B0435;
+	[79..80]  :   420321;
+	[81..94]  :   6B0435;
+	[95..96]  :   420321;
+	[97..110]  :   6B0435;
+	[111..112]  :   420321;
+	[113..126]  :   6B0435;
+	[127..128]  :   420321;
+	[129..142]  :   6B0435;
+	[143..144]  :   420321;
+	[145..158]  :   6B0435;
+	[159..160]  :   420321;
+	[161..174]  :   6B0435;
+	[175..176]  :   420321;
+	[177..190]  :   6B0435;
+	[191..192]  :   420321;
+	[193..206]  :   6B0435;
+	[207..208]  :   420321;
+	[209..222]  :   6B0435;
+	[223..224]  :   420321;
+	[225..238]  :   6B0435;
+	[239..255]  :   420321;
+END;

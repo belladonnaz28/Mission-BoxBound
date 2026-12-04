@@ -1,0 +1,72 @@
+-- Copyright (C) 2024  Intel Corporation. All rights reserved.
+-- Your use of Intel Corporation's design tools, logic functions 
+-- and other software and tools, and any partner logic 
+-- functions, and any output files from any of the foregoing 
+-- (including device programming or simulation files), and any 
+-- associated documentation or information are expressly subject 
+-- to the terms and conditions of the Intel Program License 
+-- Subscription Agreement, the Intel Quartus Prime License Agreement,
+-- the Intel FPGA IP License Agreement, or other applicable license
+-- agreement, including, without limitation, that your use is for
+-- the sole purpose of programming logic devices manufactured by
+-- Intel and sold by Intel or its authorized distributors.  Please
+-- refer to the applicable agreement for further details, at
+-- https://fpgasoftware.intel.com/eula.
+
+-- Quartus Prime generated Memory Initialization File (.mif)
+
+WIDTH=24;
+DEPTH=256;
+
+ADDRESS_RADIX=UNS;
+DATA_RADIX=HEX;
+
+CONTENT BEGIN
+	[0..16]  :   E5AA7A;
+	[17..30]  :   F5E49C;
+	[31..32]  :   E5AA7A;
+	[33..46]  :   F5E49C;
+	[47..48]  :   E5AA7A;
+	[49..62]  :   F5E49C;
+	[63..64]  :   E5AA7A;
+	[65..66]  :   F5E49C;
+	[67..68]  :   E5AA7A;
+	[69..74]  :   F5E49C;
+	[75..76]  :   E5AA7A;
+	[77..78]  :   F5E49C;
+	[79..80]  :   E5AA7A;
+	[81..83]  :   F5E49C;
+	84   :   E5AA7A;
+	[85..90]  :   F5E49C;
+	91   :   E5AA7A;
+	[92..94]  :   F5E49C;
+	[95..96]  :   E5AA7A;
+	[97..110]  :   F5E49C;
+	[111..112]  :   E5AA7A;
+	[113..126]  :   F5E49C;
+	[127..128]  :   E5AA7A;
+	[129..142]  :   F5E49C;
+	[143..144]  :   E5AA7A;
+	[145..147]  :   F5E49C;
+	148  :   E5AA7A;
+	[149..154]  :   F5E49C;
+	155  :   E5AA7A;
+	[156..158]  :   F5E49C;
+	[159..160]  :   E5AA7A;
+	[161..164]  :   F5E49C;
+	[165..170]  :   E5AA7A;
+	[171..174]  :   F5E49C;
+	[175..176]  :   E5AA7A;
+	[177..181]  :   F5E49C;
+	[182..183]  :   FFA3B1;
+	[184..190]  :   F5E49C;
+	[191..192]  :   E5AA7A;
+	[193..197]  :   F5E49C;
+	[198..199]  :   FFA3B1;
+	[200..206]  :   F5E49C;
+	[207..208]  :   E5AA7A;
+	[209..222]  :   F5E49C;
+	[223..224]  :   E5AA7A;
+	[225..238]  :   F5E49C;
+	[239..255]  :   E5AA7A;
+END;
