@@ -188,6 +188,13 @@ wire kb_right;
 wire kb_enter;
 wire kb_restart;
 wire kb_next_level;
+//restarting wires
+reg restart_start;
+wire restart_busy;
+wire restart_done;
+wire [5:0] restart_addr;
+wire [2:0] restart_data;
+wire restart_wren;
 
 reg game_started;
 
@@ -221,120 +228,122 @@ keyboard u_keyboard (
     .restart    (kb_restart),
     .next_level (kb_next_level)
 );
-
-//always @(posedge clk or negedge rst) begin
-//    if (rst == 1'b0) begin
-//        key1_prev        <= 1'b1;
-//        key2_prev        <= 1'b1;
-//        key3_prev        <= 1'b1;
-//        load_level_pulse <= 1'b0;
-//        move_up          <= 1'b0;
-//        move_down        <= 1'b0;
-//        move_left        <= 1'b0;
-//        move_right       <= 1'b0;
-//        draw_pending     <= 1'b0;
-//        draw_start       <= 1'b0;
-//    end else begin
-//        key1_prev <= KEY[1];
-//        key2_prev <= KEY[2];
-//        key3_prev <= KEY[3];
-//
-//        // Start a level load on KEY[3] falling edge when idle
-//        load_level_pulse <= (key3_prev == 1'b1 && KEY[3] == 1'b0) && ~logic_busy && ~drawing_active;
-//
-//        // Trigger a move on KEY[1] falling edge when idle
-//        move_up    <= (key1_prev == 1'b1 && KEY[1] == 1'b0) && SW_db[4] && ~logic_busy && ~drawing_active;
-//        move_down  <= (key1_prev == 1'b1 && KEY[1] == 1'b0) && SW_db[5] && ~logic_busy && ~drawing_active;
-//        move_left  <= (key1_prev == 1'b1 && KEY[1] == 1'b0) && SW_db[6] && ~logic_busy && ~drawing_active;
-//        move_right <= (key1_prev == 1'b1 && KEY[1] == 1'b0) && SW_db[7] && ~logic_busy && ~drawing_active;
-//
-//        // Latch a redraw request on KEY[3] or when game_logic3 finishes an update
-//        if ((key3_prev == 1'b1 && KEY[3] == 1'b0) || logic_update) begin
-//            draw_pending <= 1'b1;
-//        end else if (draw_start) begin
-//            draw_pending <= 1'b0;
-//        end
-//
-//        // Only pulse draw_start once game_logic3 is finished with level RAM and draw_game is idle
-//        draw_start <= draw_pending && ~logic_busy && ~load_level_pulse && ~drawing_active && ~draw_start;
-//    end
-//end
+level_restart u_restart (
+    .clk       (clk),
+    .rst       (rst),
+    .start     (restart_start),
+    .level_sel (active_level),
+    .busy      (restart_busy),
+    .done      (restart_done),
+    .addr      (restart_addr),
+    .data      (restart_data),
+    .wren      (restart_wren)
+);
 
 always @(posedge clk or negedge rst) begin
-    if (rst == 1'b0) begin
-        key1_prev        <= 1'b1;
-        key2_prev        <= 1'b1;
-        key3_prev        <= 1'b1;
+    if (!rst) begin
+        key1_prev <= 1'b1;
+        key2_prev <= 1'b1;
+        key3_prev <= 1'b1;
 
         load_level_pulse <= 1'b0;
+        restart_start <= 1'b0;
 
-        move_up          <= 1'b0;
-        move_down        <= 1'b0;
-        move_left        <= 1'b0;
-        move_right       <= 1'b0;
+        move_up <= 1'b0;
+        move_down <= 1'b0;
+        move_left <= 1'b0;
+        move_right <= 1'b0;
 
-        draw_pending     <= 1'b0;
-        draw_start       <= 1'b0;
-        game_started     <= 1'b0;
-		  active_level     <= 3'd0;
+        draw_pending <= 1'b0;
+        draw_start <= 1'b0;
+        game_started <= 1'b0;
+        active_level <= 3'd0;
     end
     else begin
         key1_prev <= KEY[1];
         key2_prev <= KEY[2];
         key3_prev <= KEY[3];
 
-        // Default values
         load_level_pulse <= 1'b0;
-        move_up          <= 1'b0;
-        move_down        <= 1'b0;
-        move_left        <= 1'b0;
-        move_right       <= 1'b0;
+        restart_start <= 1'b0;
 
-        // Start game using Enter or KEY[3]
+        move_up <= 1'b0;
+        move_down <= 1'b0;
+        move_left <= 1'b0;
+        move_right <= 1'b0;
+
         if (!logic_busy && !drawing_active &&
             !draw_pending && !draw_start &&
-            !load_level_pulse) begin
+            !load_level_pulse && !logic_update &&
+            !restart_busy && !restart_start &&
+            !restart_done &&
+            !move_up && !move_down &&
+            !move_left && !move_right) begin
 
+            // Enter or KEY3: Load selected level
             if (kb_enter ||
-                (key3_prev == 1'b1 && KEY[3] == 1'b0)) begin
+                (key3_prev && !KEY[3])) begin
 
-                load_level_pulse <= 1'b1;
-                game_started     <= 1'b1;
-                draw_pending     <= 1'b1;
+                active_level <= (level_sel <= 3'd4)
+                                ? level_sel : 3'd0;
+
+                game_started <= 1'b1;
+                restart_start <= 1'b1;
             end
 
-            // Keyboard movement
-            else if (kb_next_level && game_started) begin
+            // R: Restart current level
+            else if (kb_restart && game_started) begin
+                restart_start <= 1'b1;
+            end
+
+            // N or completed level: Next level
+				else if ((kb_next_level || level_won) && game_started) begin
 
 					if (active_level == 3'd4)
 						active_level <= 3'd0;
 					else
 						active_level <= active_level + 3'd1;
 
-					load_level_pulse <= 1'b1;
-					draw_pending <= 1'b1;
-
+					restart_start <= 1'b1;
 				end
+            // Arrow key movement
+            else if (game_started) begin
+                move_up <= kb_up;
+                move_down <= kb_down;
+                move_left <= kb_left;
+                move_right <= kb_right;
+            end
         end
 
-        // Request redraw after movement
+        // Initialize game logic after restoring RAM
+        if (restart_done) begin
+            load_level_pulse <= 1'b1;
+            draw_pending <= 1'b1;
+        end
+
+        // Request redraw after game logic finishes
         if (logic_update && game_started)
             draw_pending <= 1'b1;
         else if (draw_start)
             draw_pending <= 1'b0;
 
-        // Start drawing when game logic is finished
         draw_start <= game_started &&
                       draw_pending &&
                       !logic_busy &&
                       !load_level_pulse &&
                       !drawing_active &&
-                      !draw_start;
+                      !draw_start &&
+                      !restart_busy &&
+                      !restart_start &&
+                      !restart_done;
     end
 end
-
 // Give game_logic3 priority on RAM addresses while busy; otherwise use draw_addr when drawing
-wire [5:0] shared_addr = logic_busy ? logic_addr : draw_addr;
+//changed this to incldue restart function
+wire [5:0] shared_addr =
+    restart_busy ? restart_addr :
+    logic_busy   ? logic_addr :
+                   draw_addr;
 
 wire [5:0] lvl1_addr = (active_level == 3'd0) ? shared_addr : 6'd0;
 wire [5:0] lvl2_addr = (active_level == 3'd1) ? shared_addr : 6'd0;
@@ -343,7 +352,12 @@ wire [5:0] lvl4_addr = (active_level == 3'd3) ? shared_addr : 6'd0;
 wire [5:0] lvl5_addr = (active_level == 3'd4) ? shared_addr : 6'd0;
 
 // Only allow writes when draw_game is not actively reading
-wire safe_wren  = logic_wren && ~drawing_active;
+wire safe_wren =
+    (restart_busy ? restart_wren : logic_wren)
+    && !drawing_active;
+
+wire [2:0] shared_data =
+    restart_busy ? restart_data : logic_data;
 wire lvl1_wren  = (active_level == 3'd0) && safe_wren;
 wire lvl2_wren  = (active_level == 3'd1) && safe_wren;
 wire lvl3_wren  = (active_level == 3'd2) && safe_wren;
@@ -364,7 +378,7 @@ end
 level1 u_level1 (
     .clock   (clk),
     .address (lvl1_addr),
-    .data    (logic_data),
+    .data    (shared_data),
     .wren    (lvl1_wren),
     .q       (q_lvl1)
 );
@@ -372,7 +386,7 @@ level1 u_level1 (
 level2 u_level2 (
     .clock   (clk),
     .address (lvl2_addr),
-    .data    (logic_data),
+    .data    (shared_data),
     .wren    (lvl2_wren),
     .q       (q_lvl2)
 );
@@ -380,7 +394,7 @@ level2 u_level2 (
 level3 u_level3 (
     .clock   (clk),
     .address (lvl3_addr),
-    .data    (logic_data),
+    .data    (shared_data),
     .wren    (lvl3_wren),
     .q       (q_lvl3)
 );
@@ -388,7 +402,7 @@ level3 u_level3 (
 level4 u_level4 (
     .clock   (clk),
     .address (lvl4_addr),
-    .data    (logic_data),
+    .data    (shared_data),
     .wren    (lvl4_wren),
     .q       (q_lvl4)
 );
@@ -396,7 +410,7 @@ level4 u_level4 (
 level5 u_level5 (
     .clock   (clk),
     .address (lvl5_addr),
-    .data    (logic_data),
+    .data    (shared_data),
     .wren    (lvl5_wren),
     .q       (q_lvl5)
 );

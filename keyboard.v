@@ -13,7 +13,7 @@ module keyboard (
     output reg move_down,
     output reg move_left,
     output reg move_right,
-    output reg enter
+    output reg enter,
 	 output reg restart,
 	 output reg next_level
 );
