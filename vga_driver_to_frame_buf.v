@@ -55,9 +55,9 @@ module vga_driver_to_frame_buf	(
 	output		     [9:0]		LEDR,
 
 	//////////// PS2 //////////
-	//inout 		          		PS2_CLK,
+	inout 		          		PS2_CLK,
 	//inout 		          		PS2_CLK2,
-	//inout 		          		PS2_DAT,
+	inout 		          		PS2_DAT,
 	//inout 		          		PS2_DAT2,
 
 	//////////// SW //////////
@@ -180,56 +180,156 @@ reg move_up, move_down, move_left, move_right, load_level_pulse;
 reg draw_pending;
 reg draw_start;
 
+//new stuff for keybaord 
+wire kb_up;
+wire kb_down;
+wire kb_left;
+wire kb_right;
+wire kb_enter;
+wire kb_restart;
+wire kb_next_level;
+
+reg game_started;
+
 wire [2:0] q_lvl1, q_lvl2, q_lvl3, q_lvl4, q_lvl5;
 wire [5:0] draw_addr;
 wire       drawing_active;
 wire       logic_update;
 wire       level_won;
-wire       logic_busy;
+//changed this part too so rgar it can store current level so when pressing n it can imcrement it
+wire logic_busy;
 
-wire [2:0] level_sel    = SW_db[2:0];
-wire [2:0] active_level = (level_sel <= 3'd4) ? level_sel : 3'd0;
+wire [2:0] level_sel = SW_db[2:0];
+reg [2:0] active_level;
 
 wire [5:0] logic_addr;
 wire [2:0] logic_data;
 wire       logic_wren;
 reg  [2:0] logic_q;
 
+//keyboard stuff 
+keyboard u_keyboard (
+    .clk        (clk),
+    .rst        (rst),
+    .PS2_CLK    (PS2_CLK),
+    .PS2_DAT    (PS2_DAT),
+    .move_up    (kb_up),
+    .move_down  (kb_down),
+    .move_left  (kb_left),
+    .move_right (kb_right),
+    .enter      (kb_enter),
+    .restart    (kb_restart),
+    .next_level (kb_next_level)
+);
+
+//always @(posedge clk or negedge rst) begin
+//    if (rst == 1'b0) begin
+//        key1_prev        <= 1'b1;
+//        key2_prev        <= 1'b1;
+//        key3_prev        <= 1'b1;
+//        load_level_pulse <= 1'b0;
+//        move_up          <= 1'b0;
+//        move_down        <= 1'b0;
+//        move_left        <= 1'b0;
+//        move_right       <= 1'b0;
+//        draw_pending     <= 1'b0;
+//        draw_start       <= 1'b0;
+//    end else begin
+//        key1_prev <= KEY[1];
+//        key2_prev <= KEY[2];
+//        key3_prev <= KEY[3];
+//
+//        // Start a level load on KEY[3] falling edge when idle
+//        load_level_pulse <= (key3_prev == 1'b1 && KEY[3] == 1'b0) && ~logic_busy && ~drawing_active;
+//
+//        // Trigger a move on KEY[1] falling edge when idle
+//        move_up    <= (key1_prev == 1'b1 && KEY[1] == 1'b0) && SW_db[4] && ~logic_busy && ~drawing_active;
+//        move_down  <= (key1_prev == 1'b1 && KEY[1] == 1'b0) && SW_db[5] && ~logic_busy && ~drawing_active;
+//        move_left  <= (key1_prev == 1'b1 && KEY[1] == 1'b0) && SW_db[6] && ~logic_busy && ~drawing_active;
+//        move_right <= (key1_prev == 1'b1 && KEY[1] == 1'b0) && SW_db[7] && ~logic_busy && ~drawing_active;
+//
+//        // Latch a redraw request on KEY[3] or when game_logic3 finishes an update
+//        if ((key3_prev == 1'b1 && KEY[3] == 1'b0) || logic_update) begin
+//            draw_pending <= 1'b1;
+//        end else if (draw_start) begin
+//            draw_pending <= 1'b0;
+//        end
+//
+//        // Only pulse draw_start once game_logic3 is finished with level RAM and draw_game is idle
+//        draw_start <= draw_pending && ~logic_busy && ~load_level_pulse && ~drawing_active && ~draw_start;
+//    end
+//end
+
 always @(posedge clk or negedge rst) begin
     if (rst == 1'b0) begin
         key1_prev        <= 1'b1;
         key2_prev        <= 1'b1;
         key3_prev        <= 1'b1;
+
+        load_level_pulse <= 1'b0;
+
+        move_up          <= 1'b0;
+        move_down        <= 1'b0;
+        move_left        <= 1'b0;
+        move_right       <= 1'b0;
+
+        draw_pending     <= 1'b0;
+        draw_start       <= 1'b0;
+        game_started     <= 1'b0;
+		  active_level     <= 3'd0;
+    end
+    else begin
+        key1_prev <= KEY[1];
+        key2_prev <= KEY[2];
+        key3_prev <= KEY[3];
+
+        // Default values
         load_level_pulse <= 1'b0;
         move_up          <= 1'b0;
         move_down        <= 1'b0;
         move_left        <= 1'b0;
         move_right       <= 1'b0;
-        draw_pending     <= 1'b0;
-        draw_start       <= 1'b0;
-    end else begin
-        key1_prev <= KEY[1];
-        key2_prev <= KEY[2];
-        key3_prev <= KEY[3];
 
-        // Start a level load on KEY[3] falling edge when idle
-        load_level_pulse <= (key3_prev == 1'b1 && KEY[3] == 1'b0) && ~logic_busy && ~drawing_active;
+        // Start game using Enter or KEY[3]
+        if (!logic_busy && !drawing_active &&
+            !draw_pending && !draw_start &&
+            !load_level_pulse) begin
 
-        // Trigger a move on KEY[1] falling edge when idle
-        move_up    <= (key1_prev == 1'b1 && KEY[1] == 1'b0) && SW_db[4] && ~logic_busy && ~drawing_active;
-        move_down  <= (key1_prev == 1'b1 && KEY[1] == 1'b0) && SW_db[5] && ~logic_busy && ~drawing_active;
-        move_left  <= (key1_prev == 1'b1 && KEY[1] == 1'b0) && SW_db[6] && ~logic_busy && ~drawing_active;
-        move_right <= (key1_prev == 1'b1 && KEY[1] == 1'b0) && SW_db[7] && ~logic_busy && ~drawing_active;
+            if (kb_enter ||
+                (key3_prev == 1'b1 && KEY[3] == 1'b0)) begin
 
-        // Latch a redraw request on KEY[3] or when game_logic3 finishes an update
-        if ((key3_prev == 1'b1 && KEY[3] == 1'b0) || logic_update) begin
-            draw_pending <= 1'b1;
-        end else if (draw_start) begin
-            draw_pending <= 1'b0;
+                load_level_pulse <= 1'b1;
+                game_started     <= 1'b1;
+                draw_pending     <= 1'b1;
+            end
+
+            // Keyboard movement
+            else if (kb_next_level && game_started) begin
+
+					if (active_level == 3'd4)
+						active_level <= 3'd0;
+					else
+						active_level <= active_level + 3'd1;
+
+					load_level_pulse <= 1'b1;
+					draw_pending <= 1'b1;
+
+				end
         end
 
-        // Only pulse draw_start once game_logic3 is finished with level RAM and draw_game is idle
-        draw_start <= draw_pending && ~logic_busy && ~load_level_pulse && ~drawing_active && ~draw_start;
+        // Request redraw after movement
+        if (logic_update && game_started)
+            draw_pending <= 1'b1;
+        else if (draw_start)
+            draw_pending <= 1'b0;
+
+        // Start drawing when game logic is finished
+        draw_start <= game_started &&
+                      draw_pending &&
+                      !logic_busy &&
+                      !load_level_pulse &&
+                      !drawing_active &&
+                      !draw_start;
     end
 end
 
