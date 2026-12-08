@@ -198,6 +198,20 @@ wire restart_wren;
 
 reg game_started;
 
+//addsed for draw ending
+reg game_complete;
+reg ending_start;
+
+wire ending_busy;
+
+wire [14:0] ending_mem_addr;
+wire [23:0] ending_mem_data;
+wire ending_write_en;
+
+wire [14:0] game_mem_addr;
+wire [23:0] game_mem_data;
+wire game_write_en;
+
 wire [2:0] q_lvl1, q_lvl2, q_lvl3, q_lvl4, q_lvl5;
 wire [5:0] draw_addr;
 wire       drawing_active;
@@ -258,6 +272,8 @@ always @(posedge clk or negedge rst) begin
         draw_start <= 1'b0;
         game_started <= 1'b0;
         active_level <= 3'd0;
+		  game_complete <= 1'b0;
+		  ending_start <= 1'b0;
     end
     else begin
         key1_prev <= KEY[1];
@@ -271,6 +287,7 @@ always @(posedge clk or negedge rst) begin
         move_down <= 1'b0;
         move_left <= 1'b0;
         move_right <= 1'b0;
+		  ending_start <= 1'b0;
 
         if (!logic_busy && !drawing_active &&
             !draw_pending && !draw_start &&
@@ -278,18 +295,22 @@ always @(posedge clk or negedge rst) begin
             !restart_busy && !restart_start &&
             !restart_done &&
             !move_up && !move_down &&
-            !move_left && !move_right) begin
+            !move_left && !move_right && !ending_busy && !ending_start) begin
 
             // Enter or KEY3: Load selected level
-            if (kb_enter ||
-                (key3_prev && !KEY[3])) begin
+            if (kb_enter || (key3_prev && !KEY[3])) begin
 
-                active_level <= (level_sel <= 3'd4)
-                                ? level_sel : 3'd0;
+					if (game_complete)
+						active_level <= 3'd0;
+					else
+							active_level <= (level_sel <= 3'd4)
+                        ? level_sel : 3'd0;
 
-                game_started <= 1'b1;
-                restart_start <= 1'b1;
-            end
+					game_complete <= 1'b0;
+					game_started <= 1'b1;
+					restart_start <= 1'b1;
+
+				end
 
             // R: Restart current level
             else if (kb_restart && game_started) begin
@@ -297,14 +318,26 @@ always @(posedge clk or negedge rst) begin
             end
 
             // N or completed level: Next level
-				else if ((kb_next_level || level_won) && game_started) begin
+				else if (level_won && game_started &&
+							!game_complete &&
+							active_level == 3'd4) begin
 
-					if (active_level == 3'd4)
-						active_level <= 3'd0;
-					else
-						active_level <= active_level + 3'd1;
+						game_complete <= 1'b1;
+						game_started <= 1'b0;
+						ending_start <= 1'b1;
 
-					restart_start <= 1'b1;
+				end
+
+				else if ((kb_next_level || level_won)
+						&& game_started && !game_complete) begin
+
+						if (active_level == 3'd4)
+							active_level <= 3'd0;
+						else
+							active_level <= active_level + 3'd1;
+
+							restart_start <= 1'b1;
+
 				end
             // Arrow key movement
             else if (game_started) begin
@@ -335,7 +368,8 @@ always @(posedge clk or negedge rst) begin
                       !draw_start &&
                       !restart_busy &&
                       !restart_start &&
-                      !restart_done;
+                      !restart_done &&
+							 !game_complete;
     end
 end
 // Give game_logic3 priority on RAM addresses while busy; otherwise use draw_addr when drawing
@@ -444,10 +478,28 @@ draw_game u_game (
     .q_lvl5      (q_lvl5),
     .level_addr  (draw_addr),
     .drawing_out (drawing_active),
-    .mem_addr    (the_vga_draw_frame_write_mem_address),
-    .mem_data    (the_vga_draw_frame_write_mem_data),
-    .write_en    (the_vga_draw_frame_write_a_pixel)
+    .mem_addr(game_mem_addr),
+	 .mem_data(game_mem_data),
+	 .write_en(game_write_en)
 );
+draw_ending u_draw_ending (
+    .clk         (clk),
+    .rst         (rst),
+    .start       (ending_start),
+    .drawing_out (ending_busy),
+    .mem_addr    (ending_mem_addr),
+    .mem_data    (ending_mem_data),
+    .write_en    (ending_write_en)
+);
+
+assign the_vga_draw_frame_write_mem_address =
+    game_complete ? ending_mem_addr : game_mem_addr;
+
+assign the_vga_draw_frame_write_mem_data =
+    game_complete ? ending_mem_data : game_mem_data;
+
+assign the_vga_draw_frame_write_a_pixel =
+    game_complete ? ending_write_en : game_write_en;
 
 assign LEDR[0]   = level_won;
 assign LEDR[1]   = drawing_active;

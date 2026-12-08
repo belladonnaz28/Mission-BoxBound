@@ -1,0 +1,8 @@
+module draw_game (
+	input clk,
+	input rst,
+	
+	output reg [14:0] the_vga_draw_frame_write_mem_address,
+	output reg [23:0] the_vga_draw_frame_write_mem_data,
+	output reg the_vga_draw_frame_write_a_pixel;
+	

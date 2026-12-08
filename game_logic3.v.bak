@@ -1,0 +1,597 @@
+module game_logic3 (
+    input  wire       clk,
+    input  wire       rst,
+    input  wire       load_level,
+    input  wire       move_up,
+    input  wire       move_down,
+    input  wire       move_left,
+    input  wire       move_right,
+    input  wire [2:0] logic_q,
+
+    output reg  [5:0] logic_addr,
+    output reg  [2:0] logic_data,
+    output reg        logic_wren,
+
+    output reg        update,
+    output reg        level_won
+);
+
+    // FSM STATES
+    localparam IDLE       = 4'd0;
+
+    localparam SCAN_SET   = 4'd1;
+    localparam SCAN_READ  = 4'd2;
+    localparam SCAN_WAIT  = 4'd10;
+
+    localparam NEXT_SET   = 4'd3;
+    localparam NEXT_READ  = 4'd4;
+    localparam NEXT_WAIT  = 4'd11;
+
+    localparam PUSH_SET   = 4'd5;
+    localparam PUSH_READ  = 4'd6;
+    localparam PUSH_WAIT  = 4'd12;
+
+    localparam WRITE      = 4'd7;
+
+    localparam WIN_SET    = 4'd8;
+    localparam WIN_READ   = 4'd9;
+    localparam WIN_WAIT   = 4'd13;
+
+    reg [3:0] S, NS;
+
+    // GAME DATA
+    reg [5:0] idx;
+
+    reg [2:0] player_row;
+    reg [2:0] player_col;
+
+    reg [48:0] switch_mask;
+
+    reg signed [3:0] step_row, step_col;
+    reg signed [3:0] next_row, next_col;
+    reg signed [3:0] push_row, push_col;
+
+    reg push_box;
+    reg [2:0] beyond_tile;
+
+    reg [1:0] write_step;
+
+    reg any_uncovered_switch;
+
+    // MEMORY ADDRESSES
+    wire [5:0] old_addr =
+        player_row * 7 + player_col;
+
+    wire [5:0] next_addr =
+        next_row[2:0] * 7 + next_col[2:0];
+
+    wire [5:0] push_addr =
+        push_row[2:0] * 7 + push_col[2:0];
+
+
+    // ------------------------------------------------
+    // STATE REGISTER
+    // ------------------------------------------------
+
+    always @(posedge clk or negedge rst) begin
+        if (!rst)
+            S <= IDLE;
+        else
+            S <= NS;
+    end
+
+
+    // ------------------------------------------------
+    // NEXT STATE LOGIC
+    // ------------------------------------------------
+
+    always @(*) begin
+
+        NS = S;
+
+        case (S)
+
+            IDLE: begin
+                if (load_level)
+                    NS = SCAN_SET;
+                else if (move_up || move_down ||
+                         move_left || move_right)
+                    NS = NEXT_SET;
+            end
+
+
+            // INITIAL BOARD SCAN
+
+            SCAN_SET: begin
+                NS = SCAN_WAIT;
+            end
+
+            SCAN_WAIT: begin
+                NS = SCAN_READ;
+            end
+
+            SCAN_READ: begin
+                if (idx == 6'd48)
+                    NS = IDLE;
+                else
+                    NS = SCAN_SET;
+            end
+
+
+            // CHECK PLAYER DESTINATION
+
+            NEXT_SET: begin
+                if (next_row < 4'sd0 || next_row > 4'sd6 ||
+                    next_col < 4'sd0 || next_col > 4'sd6)
+                    NS = IDLE;
+                else
+                    NS = NEXT_WAIT;
+            end
+
+            NEXT_WAIT: begin
+                NS = NEXT_READ;
+            end
+
+            NEXT_READ: begin
+
+                if (logic_q == 3'd0 || logic_q == 3'd2)
+                    NS = WRITE;
+
+                else if (logic_q == 3'd3 || logic_q == 3'd5) begin
+
+                    if (push_row < 4'sd0 || push_row > 4'sd6 ||
+                        push_col < 4'sd0 || push_col > 4'sd6)
+                        NS = IDLE;
+                    else
+                        NS = PUSH_SET;
+
+                end
+                else
+                    NS = IDLE;
+
+            end
+
+
+            // CHECK TILE BEHIND BOX
+
+            PUSH_SET: begin
+                NS = PUSH_WAIT;
+            end
+
+            PUSH_WAIT: begin
+                NS = PUSH_READ;
+            end
+
+            PUSH_READ: begin
+                if (logic_q == 3'd0 || logic_q == 3'd2)
+                    NS = WRITE;
+                else
+                    NS = IDLE;
+            end
+
+
+            // WRITE MOVEMENT
+
+            WRITE: begin
+                if (write_step == 2'd2)
+                    NS = WIN_SET;
+                else
+                    NS = WRITE;
+            end
+
+
+            // CHECK WIN CONDITION
+
+            WIN_SET: begin
+                NS = WIN_WAIT;
+            end
+
+            WIN_WAIT: begin
+                NS = WIN_READ;
+            end
+
+            WIN_READ: begin
+                if (idx == 6'd48)
+                    NS = IDLE;
+                else
+                    NS = WIN_SET;
+            end
+
+
+            default: NS = IDLE;
+
+        endcase
+
+    end
+
+
+    // ------------------------------------------------
+    // DATA PATH AND OUTPUT LOGIC
+    // ------------------------------------------------
+
+    always @(posedge clk or negedge rst) begin
+
+        if (!rst) begin
+
+            idx                  <= 6'd0;
+
+            logic_addr           <= 6'd0;
+            logic_data           <= 3'd0;
+            logic_wren           <= 1'b0;
+
+            update               <= 1'b0;
+            level_won            <= 1'b0;
+
+            player_row           <= 3'd0;
+            player_col           <= 3'd0;
+
+            switch_mask          <= 49'd0;
+
+            step_row             <= 4'sd0;
+            step_col             <= 4'sd0;
+
+            next_row             <= 4'sd0;
+            next_col             <= 4'sd0;
+
+            push_row             <= 4'sd0;
+            push_col             <= 4'sd0;
+
+            push_box             <= 1'b0;
+            beyond_tile          <= 3'd0;
+
+            write_step           <= 2'd0;
+
+            any_uncovered_switch <= 1'b0;
+
+        end
+
+        else begin
+
+            // Default output values
+            logic_wren <= 1'b0;
+            update     <= 1'b0;
+
+
+            case (S)
+
+                // ------------------------------------
+                // IDLE
+                // ------------------------------------
+
+                IDLE: begin
+
+                    if (load_level) begin
+
+                        idx                  <= 6'd0;
+                        switch_mask          <= 49'd0;
+                        level_won            <= 1'b0;
+
+                        player_row           <= 3'd0;
+                        player_col           <= 3'd0;
+
+                        push_box             <= 1'b0;
+                        write_step           <= 2'd0;
+
+                        any_uncovered_switch <= 1'b0;
+
+                    end
+
+                    else if (move_up || move_down ||
+                             move_left || move_right) begin
+
+                        push_box <= 1'b0;
+
+                        if (move_up) begin
+
+                            step_row <= -4'sd1;
+                            step_col <=  4'sd0;
+
+                            next_row <= {1'b0, player_row} - 4'sd1;
+                            next_col <= {1'b0, player_col};
+
+                            push_row <= {1'b0, player_row} - 4'sd2;
+                            push_col <= {1'b0, player_col};
+
+                        end
+
+                        else if (move_down) begin
+
+                            step_row <=  4'sd1;
+                            step_col <=  4'sd0;
+
+                            next_row <= {1'b0, player_row} + 4'sd1;
+                            next_col <= {1'b0, player_col};
+
+                            push_row <= {1'b0, player_row} + 4'sd2;
+                            push_col <= {1'b0, player_col};
+
+                        end
+
+                        else if (move_left) begin
+
+                            step_row <=  4'sd0;
+                            step_col <= -4'sd1;
+
+                            next_row <= {1'b0, player_row};
+                            next_col <= {1'b0, player_col} - 4'sd1;
+
+                            push_row <= {1'b0, player_row};
+                            push_col <= {1'b0, player_col} - 4'sd2;
+
+                        end
+
+                        else begin
+
+                            step_row <=  4'sd0;
+                            step_col <=  4'sd1;
+
+                            next_row <= {1'b0, player_row};
+                            next_col <= {1'b0, player_col} + 4'sd1;
+
+                            push_row <= {1'b0, player_row};
+                            push_col <= {1'b0, player_col} + 4'sd2;
+
+                        end
+
+                    end
+
+                end
+
+
+                // ------------------------------------
+                // INITIAL LEVEL SCAN
+                // ------------------------------------
+
+                SCAN_SET: begin
+
+                    logic_addr <= idx;
+
+                end
+
+                SCAN_WAIT: begin
+
+                    // Wait for synchronous RAM output
+
+                end
+
+                SCAN_READ: begin
+
+                    if (logic_q == 3'd4) begin
+
+                        player_row <= idx / 7;
+                        player_col <= idx % 7;
+
+                    end
+
+                    if (logic_q == 3'd2 || logic_q == 3'd5) begin
+
+                        switch_mask[idx] <= 1'b1;
+
+                    end
+
+                    if (idx == 6'd48)
+                        idx <= 6'd0;
+                    else
+                        idx <= idx + 6'd1;
+
+                end
+
+
+                // ------------------------------------
+                // CHECK NEXT TILE
+                // ------------------------------------
+
+                NEXT_SET: begin
+
+                    logic_addr <= next_addr;
+
+                end
+
+                NEXT_WAIT: begin
+
+                    // Wait for synchronous RAM output
+
+                end
+
+                NEXT_READ: begin
+
+                    if (logic_q == 3'd0 || logic_q == 3'd2) begin
+
+                        push_box   <= 1'b0;
+                        write_step <= 2'd0;
+
+                    end
+
+                    else if (logic_q == 3'd3 || logic_q == 3'd5) begin
+
+                        if (push_row >= 4'sd0 && push_row <= 4'sd6 &&
+                            push_col >= 4'sd0 && push_col <= 4'sd6)
+                            push_box <= 1'b1;
+
+                    end
+
+                end
+
+
+                // ------------------------------------
+                // CHECK TILE BEHIND BOX
+                // ------------------------------------
+
+                PUSH_SET: begin
+
+                    logic_addr <= push_addr;
+
+                end
+
+                PUSH_WAIT: begin
+
+                    // Wait for synchronous RAM output
+
+                end
+
+                PUSH_READ: begin
+
+                    if (logic_q == 3'd0 || logic_q == 3'd2) begin
+
+                        beyond_tile <= logic_q;
+                        write_step  <= 2'd0;
+
+                    end
+
+                end
+
+
+                // ------------------------------------
+                // WRITE MOVEMENT
+                // ------------------------------------
+
+                WRITE: begin
+
+                    case (write_step)
+
+                        // Move box if necessary,
+                        // otherwise move player.
+
+                        2'd0: begin
+
+                            if (push_box) begin
+
+                                logic_addr <= push_addr;
+
+                                logic_data <=
+                                    (beyond_tile == 3'd2) ? 3'd5 : 3'd3;
+
+                                logic_wren <= 1'b1;
+
+                                write_step <= 2'd1;
+
+                            end
+
+                            else begin
+
+                                logic_addr <= next_addr;
+                                logic_data <= 3'd4;
+
+                                logic_wren <= 1'b1;
+
+                                write_step <= 2'd2;
+
+                            end
+
+                        end
+
+
+                        // Move player into old box position.
+
+                        2'd1: begin
+
+                            logic_addr <= next_addr;
+                            logic_data <= 3'd4;
+
+                            logic_wren <= 1'b1;
+
+                            write_step <= 2'd2;
+
+                        end
+
+
+                        // Restore original player position.
+
+                        2'd2: begin
+
+                            logic_addr <= old_addr;
+
+                            logic_data <=
+                                switch_mask[old_addr] ? 3'd2 : 3'd0;
+
+                            logic_wren <= 1'b1;
+
+                            player_row <= next_row[2:0];
+                            player_col <= next_col[2:0];
+
+                            update <= 1'b1;
+
+                            idx <= 6'd0;
+
+                            any_uncovered_switch <= 1'b0;
+
+                            write_step <= 2'd0;
+
+                        end
+
+
+                        default: begin
+
+                            write_step <= 2'd0;
+
+                        end
+
+                    endcase
+
+                end
+
+
+                // ------------------------------------
+                // WIN CONDITION SCAN
+                // ------------------------------------
+
+                WIN_SET: begin
+
+                    logic_addr <= idx;
+
+                end
+
+                WIN_WAIT: begin
+
+                    // Wait for synchronous RAM output
+
+                end
+
+                WIN_READ: begin
+
+                    if (idx == 6'd48) begin
+
+                        if (switch_mask != 49'd0) begin
+
+                            level_won <= ~(
+                                any_uncovered_switch ||
+                                (switch_mask[idx] && logic_q != 3'd5)
+                            );
+
+                        end
+
+                        else begin
+
+                            level_won <= 1'b0;
+
+                        end
+
+                        idx <= 6'd0;
+
+                    end
+
+                    else begin
+
+                        if (switch_mask[idx] && logic_q != 3'd5)
+                            any_uncovered_switch <= 1'b1;
+
+                        idx <= idx + 6'd1;
+
+                    end
+
+                end
+
+
+                default: begin
+
+                    idx <= 6'd0;
+
+                end
+
+            endcase
+
+        end
+
+    end
+
+endmodule
